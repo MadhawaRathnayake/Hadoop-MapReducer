@@ -1,0 +1,280 @@
+# API Failure Analysis Using Hadoop MapReduce
+
+## Project Overview
+
+This project performs large scale analysis of API failure logs using the Hadoop MapReduce framework. The goal is to identify patterns in API failures by analyzing the relationship between HTTP methods and their root causes.
+
+The system processes a real world dataset containing over 220,000 API log records and aggregates failure counts using a distributed MapReduce job.
+
+## Objective
+
+To use Hadoop MapReduce to process large scale API log data and extract meaningful insights about common failure patterns in API requests.
+
+## Dataset
+
+Dataset name: AFID (API Failure Incident Dataset)
+
+Dataset characteristics:
+
+* Number of records: approximately 220,000 rows
+* File size: about 43 MB
+* Format: CSV
+* Data type: Real world API log data
+
+Columns included in the dataset:
+
+* timestamp
+* api_name
+* service_owner
+* environment
+* http_method
+* endpoint
+* status_code
+* error_type
+* root_cause
+* latency
+
+The dataset represents operational API logs that capture failure information across different services.
+
+## Problem Statement
+
+Modern applications rely heavily on APIs. Failures in API calls can impact system reliability and user experience. By analyzing failure logs at scale, we can identify common failure causes and understand which HTTP methods are more prone to errors.
+
+This project aggregates API failures based on:
+
+HTTP Method and Root Cause
+
+Example output:
+
+GET | DatabaseTimeout 120
+POST | NullPointerException 55
+PUT | AuthenticationFailure 22
+
+This helps identify dominant failure patterns in the system.
+
+## Technologies Used
+
+* Hadoop 3.3.6
+* Java (MapReduce API)
+* Ubuntu Linux
+* HDFS
+* YARN
+
+## Hadoop Environment Setup
+
+### 1. Install Java
+
+```
+sudo apt update
+sudo apt upgrade
+sudo apt install openjdk-8-jdk -y
+java -version
+```
+
+### 2. Configure Java Environment
+
+Add to `.bashrc`
+
+```
+export JAVA_HOME=/usr/lib/jvm/java-8-openjdk-amd64
+export PATH=$PATH:$JAVA_HOME/bin
+```
+
+Apply changes
+
+```
+source ~/.bashrc
+```
+
+### 3. Install Hadoop
+
+Download Hadoop
+
+https://dlcdn.apache.org/hadoop/common/hadoop-3.3.6/hadoop-3.3.6.tar.gz
+
+Extract and move
+
+```
+sudo mv hadoop-3.3.6 /usr/local/hadoop
+sudo chown -R $USER:$USER /usr/local/hadoop
+```
+
+### 4. Configure Hadoop Environment Variables
+
+Add to `.bashrc`
+
+```
+export HADOOP_HOME=/usr/local/hadoop
+export HADOOP_INSTALL=$HADOOP_HOME
+export HADOOP_MAPRED_HOME=$HADOOP_HOME
+export HADOOP_COMMON_HOME=$HADOOP_HOME
+export HADOOP_HDFS_HOME=$HADOOP_HOME
+export YARN_HOME=$HADOOP_HOME
+export HADOOP_COMMON_LIB_NATIVE_DIR=$HADOOP_HOME/lib/native
+export PATH=$PATH:$HADOOP_HOME/sbin:$HADOOP_HOME/bin
+```
+
+Reload environment
+
+```
+source ~/.bashrc
+```
+
+### 5. Configure Hadoop for Pseudo Distributed Mode
+
+Edit configuration files inside
+
+```
+/usr/local/hadoop/etc/hadoop
+```
+
+Files configured:
+
+* hadoop-env.sh
+* core-site.xml
+* hdfs-site.xml
+* mapred-site.xml
+* yarn-site.xml
+
+### 6. Format HDFS
+
+```
+hdfs namenode -format
+```
+
+### 7. Start Hadoop Services
+
+```
+start-dfs.sh
+start-yarn.sh
+```
+
+Verify services
+
+```
+jps
+```
+
+Expected processes:
+
+* NameNode
+* DataNode
+* SecondaryNameNode
+* ResourceManager
+* NodeManager
+
+## Dataset Upload to HDFS
+
+*Important step -> Rename the api_error_logs_with_root_causes_220k_rows.csv to afid.csv*
+
+Create input directory
+
+```
+hdfs dfs -mkdir /input
+```
+
+Upload dataset
+
+```
+hdfs dfs -put afid.csv /input
+```
+
+Verify file
+
+```
+hdfs dfs -ls /input
+```
+
+## Project Structure
+
+```
+api_project
+│
+├── ApiFailureAnalysis.java
+├── build/
+├── ApiAnalysis.jar
+└── afid.csv
+```
+
+## MapReduce Implementation
+
+### Mapper
+
+The mapper reads each log record and extracts:
+
+HTTP Method and Root Cause
+
+It emits a key value pair:
+
+```
+Key   = HTTP Method | Root Cause
+Value = 1
+```
+
+Example output from mapper:
+
+```
+GET | Timeout 1
+POST | DatabaseError 1
+```
+
+### Reducer
+
+The reducer aggregates all counts for the same key and produces the total number of occurrences.
+
+Example reducer output:
+
+```
+GET | Timeout 120
+POST | DatabaseError 78
+```
+
+## Compilation
+
+Compile the Java program
+
+```
+javac -classpath $(hadoop classpath) -d build/ ApiFailureAnalysis.java
+```
+
+Create the JAR file
+
+```
+jar -cvf ApiAnalysis.jar -C build/ .
+```
+
+## Run the MapReduce Job
+
+Execute the job on Hadoop
+
+```
+hadoop jar ApiAnalysis.jar ApiFailureAnalysis /input/afid.csv /output_api
+```
+
+## View Results
+
+Display output
+
+```
+hdfs dfs -cat /output_api/part-r-00000
+```
+
+Example output
+
+```
+GET | Timeout 210
+POST | DatabaseError 98
+PUT | AuthenticationFailure 34
+```
+
+## Results and Insights
+
+The MapReduce job identifies the most common combinations of HTTP methods and failure causes.
+
+From the analysis we can observe patterns such as:
+
+* Certain HTTP methods generating more failures than others
+* Specific root causes dominating system failures
+* Potential reliability issues in particular API operations
+
+These insights can help system engineers focus on improving the most problematic areas in the API infrastructure.
