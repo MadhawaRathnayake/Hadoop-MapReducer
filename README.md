@@ -234,7 +234,3 @@ These results surface insights such as:
 Engineering teams can use this output to guide targeted improvements to the most failure-prone areas of the API infrastructure.
 
 ---
-
-## License
-
-This project is for academic and research purposes. The AFID dataset contains real-world operational log data and should be handled accordingly.
